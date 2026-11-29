@@ -68,8 +68,8 @@ const clip = (id: string, title: string): Clip => ({ id, title, prompt: null, me
 
 /**
  * The demo wall, in this order. Clips from the team's 11-26 release demos: seven picked on 11-27 after checking every
- * 20 s clip frame by frame, plus the snowboard take the project lead chose (11-28). Realistic scenes first, then the
- * two fantasy ones.
+ * 20 s clip frame by frame, the snowboard take the project lead chose (11-28), and the space greenhouse, the cleanest
+ * remaining cinematic clip, added on 11-29 to fill the last row. Realistic scenes first, then the three cinematic ones.
  */
 export const clips: Clip[] = [
   clip('dance-studio', 'Dance studio'),
@@ -80,6 +80,7 @@ export const clips: Clip[] = [
   clip('snowboard', 'Snowboarder'),
   clip('sunken-city', 'Sunken city'),
   clip('lantern-boat', 'Lantern boat'),
+  clip('space-greenhouse', 'Space greenhouse'),
 ]
 const byId = (id: string) => clips.find((c) => c.id === id) ?? clips[0]
 /** Clip whose frames illustrate chunk-by-chunk generation in the method section (keep t.method.chunkCaption in step). */
@@ -90,7 +91,7 @@ export const rolloutClips = ['dance-studio', 'balloon', 'waterfall-trail'].map(b
 export const mediaPath = (id: string, file: string) => `media/${id}/${file}`
 
 /** Slots on the demo wall. In a DRAFT build the slots without a clip show a pending marker; the release shows only real clips. */
-export const wallSlots = 8
+export const wallSlots = 9
 
 /** Shown in the facts row. value null = pending. */
 export const facts: { value: string | null; unit?: string; label: string; countTo?: number }[] = [
