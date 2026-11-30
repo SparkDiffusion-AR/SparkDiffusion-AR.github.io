@@ -18,9 +18,6 @@ export const ui = reactive({
   reducedMotion: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches,
 })
 
-/** A request from the hero reel to open a clip in the demo theater; `n` counts requests so a repeat still fires. */
-export const demoPick = reactive({ id: '', n: 0 })
-
 watch(() => ui.theme, (th) => {
   if (th === 'auto') delete document.documentElement.dataset.theme
   else document.documentElement.dataset.theme = th

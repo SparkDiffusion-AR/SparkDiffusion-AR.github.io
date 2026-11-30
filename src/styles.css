@@ -1,4 +1,4 @@
-/* SparkStream site. Orange accent and amber from the technical-report logo (#FF6A00 / #FFB800), warm neutrals, dark "screens" for media. */
+/* SparkStreamer site. Orange accent and amber from the technical-report logo (#FF6A00 / #FFB800), warm neutrals, dark "screens" for media. */
 
 @font-face {
   font-family: 'Archivo';
@@ -102,7 +102,7 @@
   --stage-edge: rgba(21, 18, 14, 0.1);
 }
 :root[data-theme='light'] .player,
-:root[data-theme='light'] .reel {
+:root[data-theme='light'] .film {
   --stage: #0e0d0b;
   --stage2: #191713;
   --stage3: #24211c;

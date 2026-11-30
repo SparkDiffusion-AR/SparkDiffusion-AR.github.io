@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Hand-drawn icon set for this site: 20x20 grid, 1.75 stroke, round joins.
-defineProps<{ name: 'play' | 'pause' | 'sound-on' | 'sound-off' | 'theme' | 'copy' | 'check' | 'chevron' | 'down' | 'paper' | 'code' | 'weights'; size?: number }>()
+defineProps<{ name: 'play' | 'pause' | 'sound-on' | 'sound-off' | 'theme' | 'copy' | 'check' | 'chevron' | 'down' | 'paper' | 'code' | 'weights' | 'expand'; size?: number }>()
 </script>
 
 <template>
@@ -25,6 +25,7 @@ defineProps<{ name: 'play' | 'pause' | 'sound-on' | 'sound-off' | 'theme' | 'cop
       <path d="M13 4.6V4.3A1.3 1.3 0 0 0 11.7 3H4.3A1.3 1.3 0 0 0 3 4.3v7.4A1.3 1.3 0 0 0 4.3 13h.3" />
     </template>
     <template v-else-if="name === 'check'"><path d="M4.5 10.5l3.6 3.4 7.4-8" /></template>
+    <template v-else-if="name === 'expand'"><path d="M3.8 7.6V3.8h3.8M12.4 3.8h3.8v3.8M16.2 12.4v3.8h-3.8M7.6 16.2H3.8v-3.8" /></template>
     <template v-else-if="name === 'chevron'"><path d="M5 7.5l5 5 5-5" /></template>
     <template v-else-if="name === 'paper'"><path d="M5.5 2.8h6l3 3v11.4h-9z" /><path d="M11.5 2.8v3h3M8 10h4.5M8 13h4.5" /></template>
     <template v-else-if="name === 'code'"><path d="M7.5 6l-4 4 4 4M12.5 6l4 4-4 4" /></template>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { DRAFT, affiliations, authorMarks, authorNotes, authors, links, t } from '../content'
-import HeroReel from './HeroReel.vue'
+import HeroFilm from './HeroFilm.vue'
 import FactsRow from './FactsRow.vue'
 import UiIcon from './UiIcon.vue'
 import pku from '../assets/logos/pku.svg'
@@ -20,7 +20,7 @@ const buttons = computed<{ key: string; icon: 'paper' | 'code' | 'weights'; labe
   <section id="top" class="hero">
     <div class="wrap">
       <div class="head">
-        <h1 class="title">Spark<span class="wm">Stream</span></h1>
+        <h1 class="title">Spark<span class="wm">Streamer</span></h1>
         <p class="lead">{{ t.hero.lead }}</p>
         <div class="meta">
           <div class="who">
@@ -48,7 +48,7 @@ const buttons = computed<{ key: string; icon: 'paper' | 'code' | 'weights'; labe
         </div>
       </div>
 
-      <HeroReel />
+      <HeroFilm />
       <p class="base">{{ t.hero.base }}</p>
       <FactsRow />
     </div>
@@ -190,9 +190,10 @@ const buttons = computed<{ key: string; icon: 'paper' | 'code' | 'weights'; labe
     font-size: 16px;
   }
 }
-@media (max-width: 400px) {
+/* "SparkStreamer" is about 7.7 em wide: keep it inside a phone's 16 px gutters */
+@media (max-width: 470px) {
   .title {
-    font-size: 12.5vw;
+    font-size: 11vw;
   }
 }
 </style>

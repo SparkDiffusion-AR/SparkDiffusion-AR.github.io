@@ -1,44 +1,30 @@
 <script setup lang="ts">
-// Hero reel: short segments of the demo clips in one seamless loop (built by tools/build_reel.py).
-// The full clips, with the chunk timeline, live in the demo section below.
+// Hero film: the edited SparkStreamer trailer (Yuxi Liu, 11-30), one 77 s video with music.
+// It plays muted while in view; the visitor can turn the sound on, seek, pause or go full screen.
+// The individual clips, with the chunk timeline, live in the demo section below.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { clips, mediaPath, t } from '../content'
-import reelMeta from '../data/reel.json'
-import { demoPick, reportVisibility, ui } from '../state'
+import { film, mediaPath, t } from '../content'
+import { reportVisibility, ui } from '../state'
 import UiIcon from './UiIcon.vue'
 
 const ID = 'hero'
-const segs = reelMeta.segments
-const total = reelMeta.duration
-const byId = Object.fromEntries(clips.map((c) => [c.id, c]))
-
 const root = ref<HTMLElement | null>(null)
 const video = ref<HTMLVideoElement | null>(null)
 const small = ref(typeof window !== 'undefined' && window.innerWidth < 760)
-const src = computed(() => mediaPath('reel', small.value ? 'reel-sd.mp4' : 'reel.mp4'))
-const poster = computed(() => mediaPath('reel', small.value ? 'poster-sm.webp' : 'poster.webp'))
+const src = computed(() => mediaPath(film.dir, small.value ? 'film-sd.mp4' : 'film.mp4'))
+const poster = computed(() => mediaPath(film.dir, small.value ? 'poster-sm.webp' : 'poster.webp'))
 const muted = computed(() => !(ui.sound && ui.audible === ID))
 const time = ref(0)
+const dur = ref(film.duration)
 const playing = ref(false)
 let userPaused = false
 let visible = 0
 
-// The first segment's window wraps around the loop point (its start is negative).
-const wrapped = (s: number) => segs.length > 1 && s >= total + segs[0].start
-const cur = computed(() => {
-  const s = time.value
-  if (wrapped(s)) return 0
-  const k = segs.findIndex((g) => s < g.end)
-  return k < 0 ? 0 : k
-})
-function progress(k: number) {
-  if (k !== cur.value) return k < cur.value && !wrapped(time.value) ? 1 : 0
-  const g = segs[k]
-  const s = wrapped(time.value) ? time.value - total : time.value
-  return Math.min(1, Math.max(0, (s - g.start) / (g.end - g.start)))
+const fmt = (s: number) => {
+  const x = Math.max(0, Math.floor(s))
+  return `${Math.floor(x / 60)}:${String(x % 60).padStart(2, '0')}`
 }
-const clip = computed(() => byId[segs[cur.value].id])
-const prompt = computed(() => clip.value?.prompt ?? '')
+const frac = computed(() => Math.min(1, Math.max(0, time.value / (dur.value || 1))))
 
 let raf = 0
 function tick() {
@@ -79,17 +65,61 @@ watch(muted, (mu) => {
   v.muted = mu
   if (!mu && v.paused && !userPaused) play()
 })
-function jump(k: number) {
+
+function seekTo(s: number) {
   const v = video.value
   if (!v) return
-  v.currentTime = segs[k].jump
-  time.value = segs[k].jump
-  if (v.paused && !userPaused) play()
+  const at = Math.min(Math.max(0, s), Math.max(0, dur.value - 0.05))
+  v.currentTime = at
+  time.value = at
 }
-function openFull() {
-  demoPick.id = segs[cur.value].id
-  demoPick.n++
+let dragging = false
+function fromPointer(e: PointerEvent) {
+  const el = e.currentTarget as HTMLElement
+  const r = el.getBoundingClientRect()
+  seekTo(((e.clientX - r.left) / r.width) * dur.value)
 }
+function seekDown(e: PointerEvent) {
+  dragging = true
+  ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+  fromPointer(e)
+}
+function seekMove(e: PointerEvent) {
+  if (dragging) fromPointer(e)
+}
+function seekUp() {
+  dragging = false
+}
+function seekKey(e: KeyboardEvent) {
+  const step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 }[e.key]
+  if (step !== undefined) seekTo(time.value + step)
+  else if (e.key === 'Home') seekTo(0)
+  else if (e.key === 'End') seekTo(dur.value)
+  else return
+  e.preventDefault()
+}
+
+type FsVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void }
+function fullscreen() {
+  const v = video.value as FsVideo | null
+  if (!v) return
+  // full screen means the visitor wants to watch it: play from here, with sound
+  ui.sound = true
+  ui.audible = ID
+  userPaused = false
+  if (v.requestFullscreen) {
+    v.controls = true
+    v.requestFullscreen().catch(() => { v.controls = false })
+  } else if (v.webkitEnterFullscreen) {
+    v.webkitEnterFullscreen()
+  }
+  nextTick(play)
+}
+function onFsChange() {
+  const v = video.value
+  if (v && document.fullscreenElement !== v) v.controls = false
+}
+
 function onPlay(e: Event) {
   if (e.target !== video.value) return
   playing.value = true
@@ -101,9 +131,13 @@ function onPause(e: Event) {
   playing.value = false
   cancelAnimationFrame(raf)
 }
+function onMeta() {
+  const v = video.value
+  if (v && Number.isFinite(v.duration) && v.duration > 0) dur.value = v.duration
+}
 
 let io: IntersectionObserver | null = null
-// on a data-saver connection the reel waits for a tap instead of autoplaying
+// on a data-saver connection the film waits for a tap instead of autoplaying
 const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true
 const onResize = () => { small.value = window.innerWidth < 760 }
 onMounted(() => {
@@ -113,18 +147,20 @@ onMounted(() => {
       visible = Math.max(e.intersectionRatio, px / Math.max(1, window.innerHeight))
       reportVisibility(ID, visible)
       const v = video.value
-      if (!v) continue
+      if (!v || document.fullscreenElement === v) continue
       if (px > 120 && v.paused && !userPaused && !ui.reducedMotion && !saveData) play()
       else if (px < 60 && !v.paused) v.pause()
     }
   }, { threshold: [0, 0.15, 0.3, 0.45, 0.6, 0.8, 1] })
   if (root.value) io.observe(root.value)
   window.addEventListener('resize', onResize)
+  document.addEventListener('fullscreenchange', onFsChange)
 })
 onBeforeUnmount(() => {
   cancelAnimationFrame(raf)
   io?.disconnect()
   window.removeEventListener('resize', onResize)
+  document.removeEventListener('fullscreenchange', onFsChange)
   reportVisibility(ID, 0)
 })
 // switching between the phone and desktop file keeps the position
@@ -139,7 +175,7 @@ watch(small, () => {
 </script>
 
 <template>
-  <figure ref="root" class="reel" :aria-label="t.reel.label">
+  <figure ref="root" class="film" :aria-label="t.film.label">
     <div class="screen" @click="togglePlay">
       <video
         ref="video"
@@ -154,39 +190,48 @@ watch(small, () => {
         @play="onPlay"
         @pause="onPause"
         @seeked="tick"
+        @loadedmetadata="onMeta"
       />
       <button v-if="muted" class="unmute" @click.stop="toggleSound">
         <UiIcon name="sound-on" :size="18" />
         <span>{{ t.player.turnOn }}</span>
       </button>
     </div>
+    <div
+      class="seek"
+      role="slider"
+      tabindex="0"
+      :aria-label="t.film.seek"
+      aria-valuemin="0"
+      :aria-valuemax="Math.round(dur)"
+      :aria-valuenow="Math.round(time)"
+      :aria-valuetext="`${fmt(time)} / ${fmt(dur)}`"
+      @pointerdown="seekDown"
+      @pointermove="seekMove"
+      @pointerup="seekUp"
+      @pointercancel="seekUp"
+      @keydown="seekKey"
+    >
+      <span class="track"><span class="fill" :style="{ transform: `scaleX(${frac})` }" /></span>
+    </div>
     <figcaption class="cap">
       <p class="now">
-        <span class="name">{{ clip ? clip.title : '' }}</span>
-        <span v-if="prompt" class="prompt">{{ prompt }}</span>
-        <button class="open" @click="openFull">
-          <span>{{ t.reel.open }}</span>
+        <span class="name">{{ t.film.name }}</span>
+        <span class="time">{{ fmt(time) }} / {{ fmt(dur) }}</span>
+        <a class="open" href="#demos">
+          <span>{{ t.film.open }}</span>
           <UiIcon name="chevron" :size="14" />
-        </button>
+        </a>
       </p>
       <div class="ctrls">
-        <div v-if="segs.length > 1" class="segs">
-          <button
-            v-for="(g, k) in segs"
-            :key="k"
-            class="seg"
-            :aria-label="`${t.reel.seg} ${k + 1}: ${byId[g.id] ? byId[g.id].title : ''}`"
-            :aria-current="k === cur"
-            @click="jump(k)"
-          >
-            <span class="fill" :style="{ transform: `scaleX(${progress(k)})` }" />
-          </button>
-        </div>
         <button class="ctrl" :aria-label="playing ? t.player.pause : t.player.play" @click="togglePlay">
           <UiIcon :name="playing ? 'pause' : 'play'" :size="16" />
         </button>
         <button class="ctrl" :class="{ on: !muted }" :aria-label="muted ? t.player.turnOn : t.player.turnOff" @click="toggleSound">
           <UiIcon :name="muted ? 'sound-off' : 'sound-on'" :size="16" />
+        </button>
+        <button class="ctrl" :aria-label="t.film.full" @click="fullscreen">
+          <UiIcon name="expand" :size="16" />
         </button>
       </div>
     </figcaption>
@@ -194,14 +239,14 @@ watch(small, () => {
 </template>
 
 <style scoped>
-.reel {
+.film {
   margin: 0 auto clamp(40px, 5vw, 64px);
-  /* never taller than the window once scrolled to (nav + caption ≈ 150 px) */
-  max-width: calc((100svh - 150px) * 1344 / 768);
+  /* never taller than the window once scrolled to (nav + seek bar + caption ≈ 170 px) */
+  max-width: calc((100svh - 170px) * 16 / 9);
 }
 .screen {
   position: relative;
-  aspect-ratio: 1344 / 768;
+  aspect-ratio: 16 / 9;
   background: var(--stage);
   border-radius: 10px;
   overflow: hidden;
@@ -232,13 +277,43 @@ watch(small, () => {
 .unmute:hover {
   background: #ff5a1f;
 }
+.seek {
+  position: relative;
+  height: 22px;
+  margin-top: 4px;
+  cursor: pointer;
+  touch-action: none;
+}
+.seek .track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: var(--line2);
+  overflow: hidden;
+  transition: height 0.12s, margin-top 0.12s;
+}
+.seek:hover .track,
+.seek:focus-visible .track {
+  height: 5px;
+  margin-top: -2.5px;
+}
+.seek .fill {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform-origin: left center;
+}
 .cap {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 24px;
-  padding-top: 14px;
+  gap: 8px 24px;
+  padding-top: 4px;
 }
 .now {
   display: flex;
@@ -251,18 +326,17 @@ watch(small, () => {
   font-weight: 650;
   white-space: nowrap;
 }
-.prompt {
-  min-width: 0;
+.time {
   color: var(--ink2);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .open {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   color: var(--ink2);
+  text-decoration: none;
   white-space: nowrap;
   transition: color 0.15s;
 }
@@ -274,36 +348,7 @@ watch(small, () => {
   align-items: center;
   gap: 4px;
   flex: none;
-  /* on a narrow screen the controls wrap to their own line, kept on the right */
   margin-left: auto;
-}
-.segs {
-  display: flex;
-  gap: 6px;
-  margin-right: 8px;
-}
-.seg {
-  position: relative;
-  width: 36px;
-  height: 24px;
-}
-.seg::before,
-.seg .fill {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  height: 3px;
-  margin-top: -1.5px;
-  border-radius: 2px;
-}
-.seg::before {
-  background: var(--line2);
-}
-.seg .fill {
-  background: var(--accent);
-  transform-origin: left center;
 }
 .ctrl {
   display: inline-grid;
@@ -321,7 +366,7 @@ watch(small, () => {
 .ctrl.on {
   color: var(--accent-ink);
 }
-.seg:focus-visible,
+.seek:focus-visible,
 .ctrl:focus-visible,
 .open:focus-visible,
 .unmute:focus-visible {
@@ -338,21 +383,15 @@ watch(small, () => {
     height: 36px;
     font-size: 14px;
   }
-  .cap {
-    padding-top: 10px;
-  }
   .now {
     gap: 10px;
     font-size: 14px;
   }
-  .prompt {
+}
+/* phones: keep the controls on the caption line; the demo section follows right below anyway */
+@media (max-width: 520px) {
+  .open {
     display: none;
-  }
-  .segs {
-    margin-right: 2px;
-  }
-  .seg {
-    width: 24px;
   }
 }
 </style>

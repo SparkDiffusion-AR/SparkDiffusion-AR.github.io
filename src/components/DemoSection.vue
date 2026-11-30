@@ -1,13 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { DRAFT, clips, mediaPath, t, wallSlots } from '../content'
-import { demoPick, ui } from '../state'
-import reelMeta from '../data/reel.json'
+import { ui } from '../state'
 import StreamPlayer from './StreamPlayer.vue'
 
-// Start the theater on a clip the hero reel does not open with, so the first scroll does not repeat it.
-const firstInReel = reelMeta.segments[0]?.id
-const index = ref(Math.max(0, clips.findIndex((c) => c.id !== firstInReel)))
+const index = ref(0)
 const clip = computed(() => clips[index.value])
 /** Empty slots are a preview-only placeholder for clips still to come. */
 // a draft shows one placeholder for the clips still to come, not a wall of empty frames
@@ -30,12 +27,6 @@ function pick(i: number) {
   ui.audible = 'theater'
   nextTick(() => theater.value?.scrollIntoView({ behavior: ui.reducedMotion ? 'auto' : 'smooth', block: 'start' }))
 }
-
-// the hero reel asks for a clip
-watch(() => demoPick.n, () => {
-  const i = clips.findIndex((c) => c.id === demoPick.id)
-  if (i >= 0) pick(i)
-})
 
 onMounted(() => {
   if (ui.reducedMotion) return
