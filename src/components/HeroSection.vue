@@ -26,7 +26,7 @@ const buttons = computed<{ key: string; icon: 'paper' | 'code' | 'weights'; labe
           <div class="who">
             <p v-if="authors.length" class="authors">
               <span v-for="(a, i) in authors" :key="a.name" class="author">
-                <a v-if="a.url" :href="a.url">{{ a.name }}</a><template v-else>{{ a.name }}</template><sup>{{ authorMarks(a) }}</sup><template v-if="i < authors.length - 1">, </template>
+                <span class="nm"><a v-if="a.url" :href="a.url">{{ a.name }}</a><template v-else>{{ a.name }}</template><sup>{{ authorMarks(a) }}</sup></span><template v-if="i < authors.length - 1">, </template>
               </span>
             </p>
             <p v-else-if="DRAFT" class="authors"><span class="pending">{{ t.credits.authorsPending }}</span></p>
@@ -120,6 +120,9 @@ const buttons = computed<{ key: string; icon: 'paper' | 'code' | 'weights'; labe
 .who {
   display: grid;
   gap: 10px;
+}
+.nm {
+  white-space: nowrap;
 }
 .authors {
   font-size: 15px;

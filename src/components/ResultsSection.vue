@@ -1,10 +1,9 @@
 <script setup lang="ts">
-// Speed-up. The claim (group, 11-23): SparkStreamer runs on a single RTX 5090, plus the end-to-end speed-up of
-// distributed inference on RTX 5090s. Headline factor, single-card clip length, and an end-to-end latency
-// chart (log scale). Numbers come from content.ts (efficiency). Until the speed-up is measured, a DRAFT
-// build shows one pending marker and equal-width placeholder bars (so no ratio is implied).
+// Speed-up: the three claims of the technical report (4xH200 20 s, 4xRTX 5090 20 s, 1xRTX 5090 6.6 s) as cards, then
+// the report's speed-up figure: DiT time of a 20 s video on one log axis, H200 path component by component, and the
+// RTX 5090 pair. All numbers come from content.ts (efficiency).
 import { computed, ref } from 'vue'
-import { DRAFT, efficiency, t } from '../content'
+import { efficiency, t } from '../content'
 import { ui } from '../state'
 import { useInView } from '../composables/useInView'
 
@@ -13,82 +12,60 @@ const root = ref<HTMLElement | null>(null)
 const seen = useInView(root, { ratio: 0.2 })
 const grow = computed(() => seen.value || ui.reducedMotion)
 
-const rows = efficiency.latency.rows
-const base = rows[0]
-const ours = rows.find((r) => r.ours) ?? rows[rows.length - 1]
-const known = rows.every((r) => r.seconds !== null)
-const multi = efficiency.multi
-// the stated factor wins; otherwise it follows from the latency rows
-const speedup = multi.speedup ?? (known && base.seconds && ours.seconds ? base.seconds / ours.seconds : null)
-const single = efficiency.singleGpuSeconds
-const headLabel = computed(() => (multi.gpus ? R.headlineN.replace('{n}', String(multi.gpus)) : R.headline))
-const anyData = speedup !== null || known
-const show = true
-
-// log axis from the decade below the fastest to the decade above the slowest
-const lo = known ? Math.pow(10, Math.floor(Math.log10(Math.min(...rows.map((r) => r.seconds as number))))) : 1
-const hi = known ? Math.pow(10, Math.ceil(Math.log10(Math.max(...rows.map((r) => r.seconds as number))))) : 1000
+const ticks = efficiency.ticks
+const lo = ticks[0]
+const hi = ticks[ticks.length - 1]
 const pos = (v: number) => (Math.log10(v / lo) / Math.log10(hi / lo)) * 100
-const ticks = computed(() => {
-  const out: number[] = []
-  for (let v = lo; v <= hi * 1.0001; v *= 10) out.push(v)
-  return out
-})
-const width = (r: (typeof rows)[number]) => (known && r.seconds !== null ? pos(r.seconds) : 100)
-const fmtS = (v: number) => (v >= 100 ? Math.round(v).toLocaleString() : v >= 10 ? v.toFixed(1) : v.toFixed(2))
-const markerText = computed(() => (speedup === null ? '' : `${Math.round(speedup)}× faster`))
+// 2000 -> 2,000; 33 -> 33.0; 79.98 -> 79.98 (as printed in the report)
+const fmtS = (v: number) => (v >= 1000 ? v.toLocaleString('en-US') : v.toFixed((String(v).split('.')[1] ?? '').length > 1 ? 2 : 1))
+const fmtTick = (v: number) => v.toLocaleString('en-US')
+let n = 0
+const groups = efficiency.groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, i: n++ })) }))
 </script>
 
 <template>
-  <section v-if="show" id="results" ref="root" class="block">
+  <section id="results" ref="root" class="block">
     <div class="wrap">
       <div class="block-head">
         <h2>{{ R.title }}</h2>
-        <div class="head-copy">
-          <p class="lead text muted-lead">{{ R.body }}</p>
-          <p v-if="!anyData && DRAFT"><span class="pending">{{ R.measuring }}</span></p>
-        </div>
+        <p class="lead text muted-lead">{{ R.body }}</p>
       </div>
 
       <div class="stats">
-        <div v-if="speedup !== null || DRAFT" class="stat headline">
-          <p class="stat-value num">
-            <template v-if="speedup !== null">{{ speedup >= 10 ? Math.round(speedup) : speedup.toFixed(1) }}<span class="x">×</span></template>
-            <span v-else class="dash" role="img" :aria-label="t.pending" />
-          </p>
-          <p class="stat-label">{{ headLabel }}</p>
-        </div>
-        <div class="stat">
-          <p class="stat-value num">{{ single }}<span class="u">s</span></p>
-          <p class="stat-label">{{ R.single }}</p>
+        <div v-for="(st, i) in efficiency.stats" :key="i" class="stat" :class="{ headline: st.accent }">
+          <p class="stat-value num">{{ st.value }}<span :class="st.unit === '×' ? 'x' : 'u'">{{ st.unit }}</span></p>
+          <div class="stat-text">
+            <p class="stat-label">{{ st.label }}</p>
+            <p class="stat-detail">{{ st.detail }}</p>
+          </div>
         </div>
       </div>
 
-      <figure v-if="known || DRAFT" class="chart" :class="{ skeleton: !known, grow }">
+      <figure class="chart" :class="{ grow }">
         <figcaption class="chart-head">
-          <span class="chart-title">{{ R.latencyTitle }}</span>
-          <span v-if="efficiency.latency.setup" class="chart-setup">{{ efficiency.latency.setup }}</span>
+          <span class="chart-title">{{ R.chartTitle }}</span>
+          <span class="chart-setup">{{ R.chartSetup }}</span>
         </figcaption>
-        <div class="plot">
-          <div v-if="known" class="axis" aria-hidden="true">
-            <span v-for="v in ticks" :key="v" class="tick num" :style="{ left: pos(v) + '%' }">{{ v.toLocaleString() }} s</span>
-          </div>
-          <div v-for="(r, i) in rows" :key="i" class="row" :class="{ ours: r.ours }">
-            <div class="who">
-              <p class="who-name">{{ r.name }}</p>
-              <p class="who-note">{{ r.note }}</p>
+        <div v-for="g in groups" :key="g.gpus" class="group">
+          <p class="group-head"><span class="gpus">{{ g.gpus }}</span><span class="total num">{{ g.total }}× {{ R.faster }}</span></p>
+          <div class="plot">
+            <div class="axis" aria-hidden="true">
+              <span v-for="v in ticks" :key="v" class="tick" :style="{ left: `calc(${pos(v)}% * var(--k))` }" />
             </div>
-            <div class="track">
-              <span class="bar" :style="{ width: grow ? width(r) + '%' : '0%', transitionDelay: i * 0.2 + 's' }" />
-              <span class="val num">
-                <template v-if="r.seconds !== null">{{ fmtS(r.seconds) }} s</template>
-                <span v-else class="dash small" role="img" :aria-label="t.pending" />
-              </span>
+            <div v-for="r in g.rows" :key="r.i" class="row" :class="{ ours: r.ours }">
+              <div class="who">
+                <p class="who-name">{{ r.name }}</p>
+                <p class="who-note">{{ r.note }}</p>
+              </div>
+              <div class="track">
+                <span class="bar" :style="{ width: grow ? `calc(${pos(r.seconds)}% * var(--k))` : '0%', transitionDelay: r.i * 0.12 + 's' }" />
+                <span class="val num">{{ fmtS(r.seconds) }} s<span v-if="r.step" class="step">{{ r.step }}×</span></span>
+              </div>
             </div>
           </div>
-          <div v-if="speedup !== null" class="marker" :style="{ left: `calc(var(--who) + (100% - var(--who)) * ${width(ours) / 100})` }">
-            <span class="marker-label num">{{ markerText }}</span>
-          </div>
+        </div>
+        <div class="scale" aria-hidden="true">
+          <span v-for="v in ticks" :key="v" class="tick-label num" :style="{ left: `calc(${pos(v)}% * var(--k))` }">{{ fmtTick(v) }}</span>
         </div>
       </figure>
     </div>
@@ -99,20 +76,13 @@ const markerText = computed(() => (speedup === null ? '' : `${Math.round(speedup
 .muted-lead {
   color: var(--ink2);
 }
-.head-copy {
-  display: grid;
-  gap: 14px;
-  justify-items: start;
-}
 .stats {
   display: grid;
-  grid-template-columns: 1.6fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   margin-bottom: 16px;
 }
 .stat {
-  --pending-ink: var(--stage-ink2);
-  --pending-line: var(--stage-line);
   padding: 22px 24px 20px;
   border-radius: 14px;
   background: var(--stage);
@@ -120,8 +90,8 @@ const markerText = computed(() => (speedup === null ? '' : `${Math.round(speedup
   box-shadow: inset 0 0 0 1px var(--stage-edge);
   display: grid;
   align-content: space-between;
-  gap: 14px;
-  min-height: 132px;
+  gap: 16px;
+  min-height: 150px;
 }
 .stat.headline {
   background: linear-gradient(135deg, rgba(255, 106, 0, 0.2), rgba(255, 106, 0, 0.04) 60%), var(--stage);
@@ -130,32 +100,12 @@ const markerText = computed(() => (speedup === null ? '' : `${Math.round(speedup
 .stat-value {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  font-size: clamp(48px, 6vw, 80px);
+  gap: 6px;
+  font-size: clamp(44px, 5vw, 68px);
   font-weight: 700;
   font-stretch: 110%;
   line-height: 1;
   letter-spacing: -0.03em;
-}
-.stat:not(.headline) .stat-value {
-  font-size: clamp(36px, 4vw, 52px);
-}
-/* a short rule stands in for a number not measured yet */
-.dash {
-  display: inline-block;
-  width: 0.7em;
-  height: 0.07em;
-  min-height: 3px;
-  margin: 0.45em 0 0.1em;
-  border-radius: 2px;
-  background: var(--stage-ink3);
-}
-.dash.small {
-  width: 18px;
-  height: 2px;
-  min-height: 2px;
-  margin: 0;
-  vertical-align: middle;
 }
 .x {
   font-size: 0.6em;
@@ -165,14 +115,26 @@ const markerText = computed(() => (speedup === null ? '' : `${Math.round(speedup
   font-size: 0.45em;
   color: var(--stage-ink2);
 }
+.stat-text {
+  display: grid;
+  gap: 4px;
+}
 .stat-label {
   font-size: 15px;
+  line-height: 1.4;
+  color: var(--stage-ink);
+}
+.stat-detail {
+  font-size: 13px;
+  line-height: 1.4;
   color: var(--stage-ink2);
 }
 .chart {
-  --who: 210px;
+  /* share of the track the axis spans; the rest keeps room for the value after the longest bar */
+  --k: 0.88;
+  --who: 230px;
   margin: 0;
-  padding: 24px 26px 28px;
+  padding: 24px 26px 22px;
   border-radius: 14px;
   background: var(--stage);
   color: var(--stage-ink);
@@ -194,32 +156,48 @@ const markerText = computed(() => (speedup === null ? '' : `${Math.round(speedup
   font-size: 14px;
   color: var(--stage-ink2);
 }
+.group + .group {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--stage-line);
+}
+.group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.gpus {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--stage-ink2);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.total {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--stage-accent);
+}
 .plot {
   position: relative;
   display: grid;
-  gap: 18px;
-  padding-top: 26px;
-}
-.skeleton .plot {
-  padding-top: 0;
+  gap: 12px;
 }
 .axis {
   position: absolute;
   left: var(--who);
   right: 0;
-  top: 0;
-  bottom: 0;
+  top: -4px;
+  bottom: -4px;
   pointer-events: none;
 }
 .tick {
   position: absolute;
   top: 0;
   bottom: 0;
-  transform: translateX(-50%);
-  font-size: 13px;
-  color: var(--stage-ink3);
   border-left: 1px dashed var(--stage-line);
-  padding-left: 4px;
 }
 .row {
   display: grid;
@@ -227,7 +205,7 @@ const markerText = computed(() => (speedup === null ? '' : `${Math.round(speedup
   align-items: center;
 }
 .who-name {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 650;
 }
 .ours .who-name {
@@ -241,49 +219,52 @@ const markerText = computed(() => (speedup === null ? '' : `${Math.round(speedup
   position: relative;
   display: flex;
   align-items: center;
-  gap: 14px;
-  height: 36px;
+  gap: 12px;
+  height: 30px;
 }
 .bar {
+  flex: none;
   height: 100%;
-  border-radius: 8px;
+  border-radius: 7px;
   background: var(--stage-ink3);
   transition: width 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .ours .bar {
   background: linear-gradient(90deg, #ff6a00, #ffb800);
 }
-.skeleton .bar {
-  background: var(--stage3);
-}
-.skeleton .ours .bar {
-  background: rgba(255, 106, 0, 0.22);
-}
 .val {
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
 }
-.marker {
-  position: absolute;
-  top: 18px;
-  bottom: -8px;
-  border-left: 1.5px dashed var(--stage-accent);
-}
-.marker-label {
-  position: absolute;
-  top: -2px;
-  left: 8px;
+.step {
+  margin-left: 10px;
   font-size: 13px;
-  font-weight: 700;
-  color: var(--stage-accent);
-  white-space: nowrap;
+  font-weight: 500;
+  color: var(--stage-ink2);
 }
-@media (max-width: 860px) {
+.scale {
+  position: relative;
+  height: 18px;
+  margin: 10px 0 0 var(--who);
+}
+.tick-label {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 12px;
+  color: var(--stage-ink3);
+}
+@media (max-width: 980px) {
   .stats {
     grid-template-columns: 1fr;
   }
+  .stat {
+    min-height: 0;
+  }
+}
+@media (max-width: 860px) {
   .chart {
+    --k: 0.7;
     --who: 0px;
     padding: 18px 16px 20px;
   }
@@ -292,7 +273,7 @@ const markerText = computed(() => (speedup === null ? '' : `${Math.round(speedup
     gap: 6px;
   }
   .axis,
-  .marker {
+  .scale {
     display: none;
   }
 }

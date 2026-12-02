@@ -13,13 +13,14 @@ Maintainer notes for the SparkStreamer team (in Chinese). 仓库首页的介绍�
 | 要改什么 | 在哪里 |
 |---|---|
 | 论文、代码链接，作者名单 | `links`、`authors` |
-| RTX 5090 每块耗时 | `efficiency.speed`（一张卡、四张卡），以及 `facts` 的第一项 |
-| 和 H3 的端到端耗时对比 | `efficiency.latency`：`setup` 写测试条件，`rows` 里填两行的秒数 |
+| 加速那一节的三张卡片 | `efficiency.stats`（四张 H200、四张 RTX 5090、单张 RTX 5090，数字照技术报告摘要和部署表） |
+| 加速拆解图 | `efficiency.groups`：每组一种卡，每行一个耗时（秒，DiT 时间）；`ticks` 是对数坐标的刻度；照报告的 speed-up 图 |
+| 方法一节总览末尾的倍数 | `efficiency.overview` |
 | 样片的提示词 | `clips[].prompt` |
 | 引用 | `bibtex` 是 SparkStreamer 自己的条目，论文上 arXiv 后换成 arXiv 导出的 BibTeX；`relatedBibtex` 是 SparkDiffusion 和 RoLA 两条，照 SparkDiffusion 仓库 README 里的写法 |
 | 正式发布 | 把 `DRAFT` 改成 `false`，并删掉 `index.html` 里 `robots noindex` 那一行 |
 
-`DRAFT = true` 时，页面顶上有一条预览横幅，还没测的数在“加速效果”一节标一次“待补”；改成 `false` 后，空着的地方直接隐藏，“加速效果”一节在一个数都没有时整节不显示。
+`DRAFT = true` 时，页面顶上有一条预览横幅，空着的链接、作者、提示词标“待补”；改成 `false` 后，空着的地方直接隐藏。12-03 技术报告上 arXiv 时已改成 `false`，论文链接等 arXiv 编号出来后填进 `links.paper`。
 
 页面用两套拉丁字体（Archivo、Newsreader 斜体），已经按固定的字符范围裁剪好，放在 `src/assets/fonts/`。换字体文件，或者页面上用到了范围之外的符号时，改 `tools/build_fonts.py` 里的范围再跑一次，把生成的 woff2 一起提交。
 

@@ -4,30 +4,30 @@
 // Every number below was checked against the training code and records; check the source before changing one.
 
 /** Preview build: shows pending markers and a banner. Set to false for the public release. */
-export const DRAFT = true
+export const DRAFT = false
 
 export const links = {
   paper: '', // arXiv or PDF URL
-  code: '', // GitHub repository URL
+  code: 'https://github.com/AlibabaResearch/SparkDiffusion', // GitHub repository URL (as in the report)
   weights: '', // Hugging Face URL
 }
 
 export interface Author { name: string; aff: number[]; equal?: boolean; corr?: boolean; lead?: boolean; url?: string }
-/** Order and marks follow the technical report (Overleaf main.tex, 11-23). aff indexes into `affiliations` (1-based). */
+/** Order and marks follow the technical report (Overleaf main.tex, 12-03). aff indexes into `affiliations` (1-based). */
 export const authors: Author[] = [
   { name: 'Yuxi Liu', aff: [1, 2], equal: true, lead: true },
   { name: 'Zhengyang Huang', aff: [1], equal: true },
   { name: 'Haiming Sun', aff: [1], equal: true },
   { name: 'Shikun Ruan', aff: [1], equal: true },
-  { name: 'Tianle Liu', aff: [1] },
-  { name: 'Yixiang Cai', aff: [1] },
-  { name: 'Zekun Zhang', aff: [1], corr: true },
   { name: 'Tengxu Sun', aff: [2], corr: true },
-  { name: 'Haoyu Li', aff: [2] },
+  { name: 'Tianle Liu', aff: [1] },
   { name: 'Baole Ai', aff: [2] },
   { name: 'Ang Wang', aff: [2] },
+  { name: 'Haoyu Li', aff: [2] },
   { name: 'Jiamang Wang', aff: [2] },
   { name: 'Lin Qu', aff: [2] },
+  { name: 'Yixiang Cai', aff: [1], lead: true },
+  { name: 'Zekun Zhang', aff: [1], lead: true },
   { name: 'Kun Yuan', aff: [1], corr: true },
 ]
 /** Superscript after a name: affiliations, then * equal contribution, † corresponding, ‡ project leader. */
@@ -98,30 +98,49 @@ export const wallSlots = 9
 
 /** Shown in the facts row. value null = pending. */
 export const facts: { value: string | null; unit?: string; label: string; countTo?: number }[] = [
-  { value: '10', unit: 's', countTo: 10, label: 'of video and sound a single RTX 5090 can generate' },
+  { value: '20', unit: 's', countTo: 20, label: 'of video and stereo sound per rollout, three times the training clip length' },
   { value: '4', countTo: 4, label: 'denoising steps per chunk' },
   { value: '≈10', unit: '%', label: 'of video token groups get exact attention from each query group, from chunk 3 on' },
   { value: '≈0.7', unit: 's', label: 'of video per chunk' },
   { value: '33', unit: 'B', countTo: 33, label: 'H3 parameters, frozen during training' },
 ]
 
-/** Speed figures. The claim is: SparkStreamer runs on a single RTX 5090, plus the end-to-end speed-up of distributed inference on RTX 5090s. */
+/**
+ * Speed figures, all from the technical report (abstract, Table tab:deploy, Figure fig:speedup): the three claims the
+ * team settled on 12-02 (4xH200 20 s, 4xRTX 5090 20 s, 1xRTX 5090 6.6 s). Speed-ups are in DiT time against official
+ * 50-step native H3 in BF16 on the same GPUs, as in Figures 1 and fig:speedup of the report. Video: 1344x768, 24 fps.
+ */
 export const efficiency = {
-  /** Longest clip one RTX 5090 (32 GB) generates, in seconds (Shikun, group chat 11-23 20:32). */
-  singleGpuSeconds: 10,
-  /** End-to-end speed-up of distributed inference on `gpus` RTX 5090s. null = pending. */
-  multi: { speedup: null as number | null, gpus: null as number | null },
-  /**
-   * End-to-end time to generate the same clip, H3 vs SparkStreamer. seconds null = pending; the speed-up is
-   * computed from the first and the `ours` row once both are filled. `setup` is the measurement condition.
-   */
-  latency: {
-    setup: null as string | null,
-    rows: [
-      { name: 'H3', note: 'whole clip at once, about 30 steps', seconds: null as number | null, ours: false },
-      { name: 'SparkStreamer', note: 'chunk by chunk, 4 steps per chunk', seconds: null as number | null, ours: true },
-    ],
-  },
+  stats: [
+    { value: '22.0', unit: '×', label: 'faster than native H3 on four H200 GPUs, 20 s video', detail: 'DiT time 33.0 s against 726.9 s', accent: true },
+    { value: '25.0', unit: '×', label: 'faster than native H3 on four RTX 5090 GPUs, 20 s video', detail: 'Stage-5 model. DiT time 79.98 s against 2,000 s; 96.62 s end to end', accent: true },
+    { value: '126.7', unit: 's', label: 'end to end for a 6.6 s video on a single RTX 5090 (32 GB)', detail: 'Stage-5 model, full 33B, peak memory 29.1 GiB', accent: false },
+  ],
+  /** Figure fig:speedup of the report: DiT time of a 20 s rollout. `step` is the speed-up over the row above. */
+  groups: [
+    {
+      gpus: 'Four H200 GPUs',
+      total: '22.0',
+      rows: [
+        { name: 'Native H3', note: 'whole clip at once, 50 steps', seconds: 726.9, step: null as string | null, ours: false },
+        { name: '+ chunk by chunk, 4 steps', note: 'full attention, BF16', seconds: 52.4, step: '13.9' as string | null, ours: false },
+        { name: '+ sparse attention', note: 'RoLA, BF16', seconds: 38.2, step: '1.37' as string | null, ours: false },
+        { name: '+ MXFP8', note: 'SparkStreamer', seconds: 33.0, step: '1.16' as string | null, ours: true },
+      ],
+    },
+    {
+      gpus: 'Four RTX 5090 GPUs',
+      total: '25.0',
+      rows: [
+        { name: 'Native H3', note: 'whole clip at once, 50 steps', seconds: 2000, step: null as string | null, ours: false },
+        { name: 'SparkStreamer', note: 'Stage-5 model, 4 steps, sparse attention, MXFP8', seconds: 79.98, step: null as string | null, ours: true },
+      ],
+    },
+  ],
+  /** Log axis of the chart, in seconds (as in the report's figure). */
+  ticks: [20, 50, 100, 200, 500, 1000, 2000],
+  /** The overview in the method section ends with this speed-up: its steps are the H200 path above. */
+  overview: { speedup: '22.0', label: 'Faster than native H3, 20 s video on four H200 GPUs (DiT time)' },
 }
 
 /**
@@ -129,7 +148,7 @@ export const efficiency = {
  * Replace this entry with the arXiv export once the report is posted.
  */
 export const bibtex = `@misc{sparkstreamer2026,
-  title={SparkStreamer},
+  title={SparkStreamer: A Unified Acceleration Framework for Streaming Audio-Visual Generation},
   author={${authors.map((a) => a.name).join(' and ')}},
   year={2026},
 }`
@@ -163,7 +182,7 @@ export const relatedBibtex = `@misc{liu2026sparkdiffusionmitigatinghighsparsityt
 // ---------------------------------------------------------------------------------------------
 
 export const t = {
-  pageTitle: 'SparkStreamer: Efficient Streaming Long Audio-Visual Generation',
+  pageTitle: 'SparkStreamer: A unified acceleration framework for streaming audio-visual generation',
   nav: {
     demos: 'Demos',
     method: 'Method',
@@ -180,8 +199,8 @@ export const t = {
     skip: 'Skip to content',
   },
   hero: {
-    lead: 'SparkStreamer is a streaming audio-video generation model post-trained from MiniMax H3 33B. H3 generates a whole audio-video clip of about 6.6 s at once, in about 30 denoising steps; SparkStreamer generates video and sound chunk by chunk, in only 4 denoising steps per chunk.',
-    base: 'Each chunk covers about 0.7 s of video and is conditioned on a text prompt, a given first frame and a camera trajectory. To generate a chunk, the model reads from its KV cache only the prompt, the first frame and up to 5 preceding chunks, so the compute per chunk does not grow with video length. From chunk 3 on, sparse attention reduces the attention compute further. The model is also trained with 8-bit (MXFP8) fake quantization. A single RTX 5090 can generate 10 s of video and sound.',
+    lead: 'SparkStreamer is a unified acceleration framework for streaming audio-visual generation. It turns MiniMax H3 33B, which renders a whole clip at once in 50 denoising steps, into a model that generates video and stereo sound chunk by chunk, in 4 denoising steps per chunk.',
+    base: 'Each chunk covers about 0.7 s of video and is conditioned on a text prompt, a first frame and a camera trajectory. To generate a chunk, the model reads from its KV cache only the prompt, the first frame and up to 5 preceding chunks, so the cost per chunk stays the same however long the video grows. Sparse attention and MXFP8 quantization are trained in as stages of the pipeline, so the released model is the accelerated model. A 20 s video generates 22.0× faster than native H3 on four H200 GPUs and 25.0× faster on four RTX 5090 GPUs, and a single RTX 5090 runs the full 33B model.',
     paper: 'Paper',
     code: 'Code',
     weights: 'Weights',
@@ -213,7 +232,7 @@ export const t = {
   },
   method: {
     title: 'Method',
-    body: 'H3 applies full attention across all frames of the clip. SparkStreamer changes the generation scheme, the number of denoising steps, the attention computation and the numeric precision.',
+    body: 'H3 applies full attention across all frames of the clip, in 50 denoising steps. SparkStreamer changes the generation scheme, the number of denoising steps, the attention computation and the numeric precision.',
     chunkTitle: 'Chunk-by-chunk generation, 4 steps per chunk',
     chunkBody: 'Video is generated in chunks of about 0.7 s. For each chunk, SparkStreamer reads the prompt, the first frame and up to 5 preceding chunks from its KV cache, denoises in 4 steps, then writes the chunk into the cache and drops the oldest one. The cache never holds more than 5 chunks, so the compute per chunk does not grow with video length.',
     chunkCaption: 'Frames from the Waterfall trail clip. Noise is drawn on pixels for illustration; the model denoises latents.',
@@ -231,7 +250,7 @@ export const t = {
     always: 'always read',
     promptFrame: 'Prompt, first frame',
     quantTitle: 'Quantization-aware training (QAT)',
-    quantBody: 'SparkStreamer is built to run on a single RTX 5090 (32 GB). To this end, from training stage 5 on, the weights and activations of the backbone’s attention and feed-forward layers are fake-quantized to MXFP8 in the forward pass, so the model adapts to 8-bit precision during training. Our inference code reuses the quantization settings recorded in training and needs no separate post-training quantization.',
+    quantBody: 'SparkStreamer is built to run on a single RTX 5090 (32 GB). To this end, from training stage 5 on, the weights and activations of the backbone’s attention and feed-forward layers are fake-quantized to MXFP8 in the forward pass, so the model adapts to 8-bit precision during training. In MXFP8 the backbone weights shrink from 66 GB to 47.6 GB, and to 21.6 GB on the GPU when the adaLN weights stay in host memory.',
     quantCaption: 'MXFP8 splits values into groups of 32 that share one power-of-two scale, and rounds each value to the nearest 8-bit float.',
     qGroup: 'One group of 32 values sharing one scale',
     qBits: 'bits per value',
@@ -241,11 +260,10 @@ export const t = {
     overview: {
       label: 'From H3 to SparkStreamer',
       saves: 'Reduces',
-      result: 'End-to-end speed-up',
       cards: [
-        { name: 'MiniMax H3 33B', note: 'whole clip at once, about 30 steps', cut: null },
+        { name: 'MiniMax H3 33B', note: 'whole clip at once, 50 steps', cut: null },
         { name: 'Chunk by chunk', note: 'each chunk reads up to 5 preceding chunks from the cache', cut: 'context read per chunk' },
-        { name: '4-step distillation', note: 'about 30 steps to 4 per chunk', cut: 'denoising steps' },
+        { name: '4-step distillation', note: '4 steps per chunk, distilled from a 30-step model', cut: 'denoising steps' },
         { name: 'RoLA sparse attention', note: 'from chunk 3, exact attention on about 10% of video token groups', cut: 'attention compute' },
         { name: 'MXFP8 quantization-aware training', note: 'weights and activations of the backbone attention and FFN layers in 8 bits', cut: 'bit width, 16 to 8' },
       ] as { name: string; note: string; cut: string | null }[],
@@ -257,7 +275,7 @@ export const t = {
     stages: [
       {
         name: 'Camera control',
-        body: 'A LoRA is added to H3 and trained so that the video follows a given camera trajectory; the training clips carry stereo sound. At this stage the model still generates the whole clip at once. From stage 5 on, the stage-1 model is frozen and serves as the real score model of DMD; it also initializes the fake score model.',
+        body: 'A LoRA is added to H3 and trained so that the video follows a given camera trajectory, on 56,000 clips with stereo sound that H3 generated itself, whose camera paths are recovered from the pixels. At this stage the model still generates the whole clip at once. From stage 5 on, the stage-1 model is frozen and serves as the real score model of DMD; it also initializes the fake score model.',
       },
       {
         name: 'Chunk-causal training',
@@ -269,7 +287,7 @@ export const t = {
       },
       {
         name: '4-step distillation',
-        body: 'Causal consistency distillation reduces the number of steps from about 30 to 4. The teacher is the full-attention model from stage 2 and the student is the sparse model from stage 3, so the student learns 4-step generation while also learning to correct the error introduced by sparse attention.',
+        body: 'Causal consistency distillation reduces the number of steps from 30 to 4. The teacher is the full-attention model from stage 2 and the student is the sparse model from stage 3, so the student learns 4-step generation while also learning to correct the error introduced by sparse attention.',
       },
       {
         name: 'Self-forcing with quantization-aware training',
@@ -281,7 +299,7 @@ export const t = {
       },
       {
         name: 'Mixed-length extrapolation',
-        body: 'Rollout lengths vary from about 7 to 20 s across samples. The score models take a window of about 6.6 s at a time, so longer rollouts are scored in sliding windows.',
+        body: 'Rollout lengths vary from about 7 to 20 s across samples; past the end of the training clip, the camera keeps moving at constant velocity. The score models take a window of about 6.6 s at a time, so longer rollouts are scored in sliding windows.',
       },
     ] as { name: string; body: string }[],
     stageWord: 'Stage',
@@ -292,12 +310,12 @@ export const t = {
       { k: 'Chunk length', v: '5 latent frames, about 0.7 s' },
       { k: 'KV cache', v: 'up to 5 preceding chunks, plus the prompt and the first frame' },
       { k: 'Sound chunks', v: 'each ends 300 ms before its video chunk' },
-      { k: 'Denoising steps', v: '4 per chunk (from stage 4 on)' },
+      { k: 'Denoising steps', v: '30 in stages 1 to 3 (native H3: 50), 4 per chunk from stage 4 on' },
       { k: 'RoLA', v: '64 tokens per group, exact attention on about 10% of video token groups, low-rank branch of rank 128, full attention for the first 2 chunks' },
       { k: 'Causal consistency distillation', v: '48 noise levels' },
       { k: 'DMD score models', v: 'real: stage 1, frozen; fake: initialized from stage 1, 5 updates per student update' },
       { k: 'Quantization', v: 'MXFP8 for attention and feed-forward layers (from stage 5 on)' },
-      { k: 'Stages 5 and 6', v: 'student learning rate 2e-6 (fake score model 4e-7), global batch size 50' },
+      { k: 'Stages 5 to 7', v: 'student learning rate 2e-6 (fake score model 4e-7), 50 samples per step' },
       { k: 'Rollout lengths (stage 7)', v: '50, 75, 100 or 145 latent frames, equally likely; scoring window 47 latent frames, stride 45' },
     ] as { k: string; v: string }[],
     /** Labels inside the stage animation. The README GIF is recorded from it: change one and the GIF must be recorded again. */
@@ -331,13 +349,10 @@ export const t = {
   },
   results: {
     title: 'Speed-up',
-    body: 'SparkStreamer runs on a single RTX 5090. The numbers below are the end-to-end speed-up over H3 when SparkStreamer inference is distributed over several RTX 5090s, and the time each model takes to generate the same clip.',
-    measuring: 'Measurements pending',
-    headline: 'End-to-end speed-up, distributed inference on RTX 5090s',
-    headlineN: 'End-to-end speed-up, {n} RTX 5090s',
-    single: 'of video and sound a single RTX 5090 (32 GB) can generate',
-    latencyTitle: 'End-to-end time',
-    setupPending: 'Measurement setup to be added',
+    body: 'Measured on 1344×768 video at 24 fps with stereo sound. Native H3 renders the whole clip at once in 50 steps, in BF16; SparkStreamer generates it chunk by chunk in 4 steps, with sparse attention and MXFP8. Speed-ups compare DiT time on the same GPUs.',
+    chartTitle: 'Where the speed-up comes from',
+    chartSetup: 'DiT time of a 20 s video (481 frames), log scale',
+    faster: 'faster',
   },
   rollout: {
     title: 'Long videos',
@@ -346,7 +361,7 @@ export const t = {
   credits: {
     title: 'Team',
     authorsPending: 'Author list to be added',
-    ack: 'SparkStreamer is post-trained from MiniMax H3 33B and builds on SolarWM, RoLA, SparkDiffusion, Light Forcing, ForgeWM, Causal Forcing, Causal Forcing++, Self Forcing, Self Gradient Forcing, SGF+, DMD2 and PRoPE. Use of H3 and its outputs is subject to the MiniMax H3 Community License.',
+    ack: 'SparkStreamer is post-trained from MiniMax H3 33B and builds on SolarWM, RoLA, SparkDiffusion, Light Forcing, ForgeWM, Causal Forcing, Causal Forcing++, Self Forcing, Self Gradient Forcing, SGF+, DMD2 and PRoPE; its inference engine is built on vLLM-Omni. Use of H3 and its outputs is subject to the MiniMax H3 Community License.',
     cite: 'Citation',
     related: 'Related work',
     copy: 'Copy',

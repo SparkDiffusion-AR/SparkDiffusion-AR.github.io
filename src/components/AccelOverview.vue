@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Overview of where SparkStreamer saves compute relative to H3: one card per change, what each one cuts,
-// and the resulting end-to-end speed-up (shown once measured). Only facts stated elsewhere on the page.
+// and the resulting speed-up on four H200 GPUs (the report's speed-up figure). Only facts stated elsewhere on the page.
 import { computed, ref } from 'vue'
 import { efficiency, t } from '../content'
 import { ui } from '../state'
@@ -11,7 +11,7 @@ const O = t.method.overview
 const root = ref<HTMLElement | null>(null)
 const seen = useInView(root, { ratio: 0.25 })
 const on = computed(() => seen.value || ui.reducedMotion)
-const speedup = computed(() => efficiency.multi.speedup)
+const ovr = efficiency.overview
 
 // fixed "selected" cells for the sparse-attention sketch (about 10% of 48)
 const lit = new Set([3, 14, 22, 37, 41])
@@ -24,10 +24,10 @@ const lit = new Set([3, 14, 22, 37, 41])
       <li v-for="(c, i) in O.cards" :key="i" class="card" :class="{ base: i === 0 }" :style="{ transitionDelay: on ? i * 90 + 'ms' : '0ms' }">
         <span class="idx num">{{ i }}</span>
         <svg class="mini" viewBox="0 0 120 40" aria-hidden="true" data-dot>
-          <!-- 0: whole clip, many steps -->
+          <!-- 0: whole clip, 50 steps -->
           <g v-if="i === 0">
             <rect x="2" y="4" width="116" height="16" rx="3" class="dim" />
-            <rect v-for="k in 30" :key="k" :x="2 + (k - 1) * 3.93" y="27" width="1.6" height="9" rx="0.8" class="tick" />
+            <rect v-for="k in 50" :key="k" :x="2 + (k - 1) * 2.33" y="27" width="1.2" height="9" rx="0.6" class="tick" />
           </g>
           <!-- 1: five cached chunks + the current one -->
           <g v-else-if="i === 1">
@@ -35,7 +35,7 @@ const lit = new Set([3, 14, 22, 37, 41])
             <rect v-for="k in 5" :key="k" :x="2 + (k - 1) * 19" y="10" width="15" height="22" rx="2.5" class="dim" />
             <rect x="97" y="10" width="21" height="22" rx="2.5" class="acc" />
           </g>
-          <!-- 2: about 30 steps down to 4 -->
+          <!-- 2: many steps down to 4 -->
           <g v-else-if="i === 2">
             <circle v-for="k in 15" :key="k" :cx="4 + ((k - 1) % 5) * 7" :cy="8 + Math.floor((k - 1) / 5) * 12" r="2.2" class="dimdot" />
             <path d="M44 20 h20 m-5 -5 l5 5 l-5 5" class="arrow" />
@@ -56,9 +56,9 @@ const lit = new Set([3, 14, 22, 37, 41])
         <p v-if="c.cut" class="cut-inline"><span class="cut-label">{{ O.saves }}</span><span class="cut-what"><UiIcon name="down" :size="14" class="down" />{{ c.cut }}</span></p>
       </li>
     </ol>
-    <div v-if="speedup !== null" class="result">
-      <p class="result-label">{{ O.result }}</p>
-      <p class="result-value"><span class="num big">{{ speedup >= 10 ? Math.round(speedup) : speedup.toFixed(1) }}<span class="unit">×</span></span></p>
+    <div class="result">
+      <p class="result-label">{{ ovr.label }}</p>
+      <p class="result-value"><span class="num big">{{ ovr.speedup }}<span class="unit">×</span></span></p>
     </div>
   </figure>
 </template>

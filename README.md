@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <b>Streaming long audio-video generation, post-trained from MiniMax H3 33B</b><br>
+  <b>A unified acceleration framework for streaming audio-visual generation, built on MiniMax H3 33B</b><br>
   Peking University, Melon Group &nbsp;&nbsp;&nbsp; Alibaba Group
 </p>
 
@@ -29,9 +29,9 @@
 
 ## Overview
 
-SparkStreamer is a streaming audio-video generation model post-trained from MiniMax H3 33B. H3 generates a whole audio-video clip of about 6.6 s at once, in about 30 denoising steps; SparkStreamer generates video and sound chunk by chunk, in only 4 denoising steps per chunk.
+SparkStreamer is a unified acceleration framework for streaming audio-visual generation. It turns MiniMax H3 33B, which renders a whole clip at once in 50 denoising steps, into a model that generates video and stereo sound chunk by chunk, in 4 denoising steps per chunk.
 
-Each chunk covers about 0.7 s of video and is conditioned on a text prompt, a given first frame and a camera trajectory. To generate a chunk, the model reads from its KV cache only the prompt, the first frame and up to 5 preceding chunks, so the compute per chunk does not grow with video length. From chunk 3 on, sparse attention reduces the attention compute further. The model is also trained with 8-bit (MXFP8) fake quantization. A single RTX 5090 can generate 10 s of video and sound.
+Each chunk covers about 0.7 s of video and is conditioned on a text prompt, a first frame and a camera trajectory. To generate a chunk, the model reads from its KV cache only the prompt, the first frame and up to 5 preceding chunks, so the cost per chunk stays the same however long the video grows. Sparse attention and MXFP8 quantization are trained in as stages of the pipeline, so the released model is the accelerated model.
 
 Each demo clip on the project page is 20 s long (about 29 chunks) and was generated chunk by chunk from its first frame.
 
@@ -39,13 +39,13 @@ Each demo clip on the project page is 20 s long (about 29 chunks) and was genera
 
 | Step | How | Reduces |
 | --- | --- | --- |
-| MiniMax H3 33B (base) | whole clip at once, about 30 steps | |
+| MiniMax H3 33B (base) | whole clip at once, 50 steps | |
 | Chunk-by-chunk generation | each chunk reads up to 5 preceding chunks from the cache | context read per chunk |
-| 4-step distillation | about 30 steps to 4 per chunk | denoising steps |
+| 4-step distillation | 4 steps per chunk, distilled from a 30-step model | denoising steps |
 | RoLA sparse attention | from chunk 3, exact attention on about 10% of video token groups | attention compute |
 | MXFP8 quantization-aware training | weights and activations of the backbone attention and FFN layers in 8 bits | bit width, 16 to 8 |
 
-The end-to-end speed-up of distributed inference on RTX 5090s is still being measured.
+For a 20 s video (481 frames, 1344×768, 24 fps), SparkStreamer generates 22.0× faster than native H3 on four H200 GPUs (DiT time 33.0 s against 726.9 s) and 25.0× faster on four RTX 5090 GPUs (79.98 s against 2,000 s; 96.62 s end to end). A single RTX 5090 (32 GB) runs the full 33B model and finishes a 6.6 s video in 126.7 s end to end.
 
 ## Training
 
@@ -57,7 +57,7 @@ SparkStreamer is trained in seven successive stages. Only the LoRA and RoLA para
 
 ## Status
 
-This repository holds the source of the project page only; it contains no model code or weights. The paper, code and model weights are not public yet.
+This repository holds the source of the project page only; it contains no model code or weights. The code is at [AlibabaResearch/SparkDiffusion](https://github.com/AlibabaResearch/SparkDiffusion).
 
 ## Build the page
 
@@ -70,4 +70,4 @@ Pushing to `main` builds and deploys the site with GitHub Actions. Maintainer no
 
 ## Acknowledgements
 
-SparkStreamer is post-trained from [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) 33B and builds on [SolarWM](https://github.com/Junchao-cs/SolarWM), RoLA, [SparkDiffusion](https://sparkdiffusion.github.io/), Light Forcing, ForgeWM, Causal Forcing, Causal Forcing++, Self Forcing, Self Gradient Forcing, SGF+, DMD2 and PRoPE. Use of H3 and its outputs, including the sample clips on the page, is subject to the [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE). The fonts in `fonts/` are under the SIL Open Font License 1.1.
+SparkStreamer is post-trained from [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) 33B and builds on [SolarWM](https://github.com/Junchao-cs/SolarWM), RoLA, [SparkDiffusion](https://sparkdiffusion.github.io/), Light Forcing, ForgeWM, Causal Forcing, Causal Forcing++, Self Forcing, Self Gradient Forcing, SGF+, DMD2 and PRoPE; its inference engine is built on vLLM-Omni. Use of H3 and its outputs, including the sample clips on the page, is subject to the [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE). The fonts in `fonts/` are under the SIL Open Font License 1.1.

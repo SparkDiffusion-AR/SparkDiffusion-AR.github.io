@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <b>流式长音视频生成，由 MiniMax H3 33B 后训练而成</b><br>
+  <b>流式音视频生成的统一加速框架，基于 MiniMax H3 33B</b><br>
   北京大学 Melon Group &nbsp;&nbsp;&nbsp; 阿里巴巴集团
 </p>
 
@@ -29,9 +29,9 @@
 
 ## 简介
 
-SparkStreamer 是由 MiniMax H3 33B（330 亿参数）后训练而成的流式音视频生成模型。H3 一次生成整段约 6.6 秒的音视频，要去噪约 30 步；SparkStreamer 改为逐块生成，每块只去噪 4 步。
+SparkStreamer 是流式音视频生成的统一加速框架。MiniMax H3 33B（330 亿参数）一次生成整段音视频，要去噪 50 步；SparkStreamer 把它改成逐块生成视频和立体声，每块只去噪 4 步。
 
-每块是约 0.7 秒的视频，根据提示词、第一帧和相机轨迹生成。生成每一块时，从缓存只读取提示词、第一帧和前面最多 5 块，因此每块的计算量不随视频变长而增加。从第 3 块起改用稀疏注意力，进一步减少计算量；训练时还对模型做了 8 位精度（MXFP8）的伪量化，单张 RTX 5090 上就能生成 10 秒的音视频。
+每块是约 0.7 秒的视频，根据提示词、第一帧和相机轨迹生成。生成每一块时，从缓存只读取提示词、第一帧和前面最多 5 块，因此视频再长，每块的开销也不变。稀疏注意力和 MXFP8 量化是训练流程里的阶段，发布的模型就是加速后的模型。
 
 项目主页上的每段样片都是从第一帧开始逐块生成的 20 秒，约 29 块。
 
@@ -39,13 +39,13 @@ SparkStreamer 是由 MiniMax H3 33B（330 亿参数）后训练而成的流式�
 
 | 环节 | 做法 | 减少的开销 |
 | --- | --- | --- |
-| MiniMax H3 33B（底座） | 整段一起生成，约 30 步 | |
+| MiniMax H3 33B（底座） | 整段一起生成，50 步 | |
 | 逐块生成 | 每块只从缓存读取前面最多 5 块 | 每块读取的上下文 |
-| 4 步蒸馏 | 约 30 步减到每块 4 步 | 去噪步数 |
+| 4 步蒸馏 | 从 30 步的模型蒸馏到每块 4 步 | 去噪步数 |
 | RoLA 稀疏注意力 | 第 3 块起，每个查询组只精确计算约 10% 的视频 token 组 | 注意力计算量 |
 | MXFP8 量化感知训练 | 主干注意力和前馈层的权重和激活用 8 位 | 位宽从 16 位降到 8 位 |
 
-多张 RTX 5090 分布式推理的端到端加速还在测量。
+生成 20 秒视频（481 帧，1344×768，24 fps）：四张 H200 上比原生 H3 快 22.0 倍（DiT 时间 33.0 秒对 726.9 秒），四张 RTX 5090 上快 25.0 倍（79.98 秒对 2,000 秒，端到端 96.62 秒）。单张 RTX 5090（32 GB）能跑完整的 33B 模型，6.6 秒的视频端到端 126.7 秒。
 
 ## 训练
 
@@ -57,7 +57,7 @@ SparkStreamer 的训练分七个阶段，依次进行。全程只训练附加在
 
 ## 现状
 
-本仓库只有项目主页的源码，不含模型代码和权重。论文、代码和模型权重目前都没有公开。
+本仓库只有项目主页的源码，不含模型代码和权重。代码在 [AlibabaResearch/SparkDiffusion](https://github.com/AlibabaResearch/SparkDiffusion)。
 
 ## 本地预览
 
@@ -70,4 +70,4 @@ npm run dev
 
 ## 致谢
 
-SparkStreamer 在 [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) 33B 上后训练而成，用到了 [SolarWM](https://github.com/Junchao-cs/SolarWM)、RoLA、[SparkDiffusion](https://sparkdiffusion.github.io/)、Light Forcing、ForgeWM、Causal Forcing 与 Causal Forcing++、Self Forcing、Self Gradient Forcing 与 SGF+、DMD2 和 PRoPE 的工作。H3 及其输出（包括页面上的样片）的使用遵守 [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE)。`fonts/` 里的字体按 SIL Open Font License 1.1 授权。
+SparkStreamer 在 [MiniMax H3](https://huggingface.co/MiniMaxAI/MiniMax-H3) 33B 上后训练而成，用到了 [SolarWM](https://github.com/Junchao-cs/SolarWM)、RoLA、[SparkDiffusion](https://sparkdiffusion.github.io/)、Light Forcing、ForgeWM、Causal Forcing 与 Causal Forcing++、Self Forcing、Self Gradient Forcing 与 SGF+、DMD2 和 PRoPE 的工作，推理引擎基于 vLLM-Omni。H3 及其输出（包括页面上的样片）的使用遵守 [MiniMax H3 Community License](https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE)。`fonts/` 里的字体按 SIL Open Font License 1.1 授权。
