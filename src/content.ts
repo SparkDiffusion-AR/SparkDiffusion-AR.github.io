@@ -7,7 +7,7 @@
 export const DRAFT = false
 
 export const links = {
-  paper: '', // arXiv or PDF URL
+  paper: 'https://arxiv.org/abs/2612.04263', // arXiv
   code: 'https://github.com/AlibabaResearch/SparkDiffusion', // GitHub repository URL (as in the report)
   weights: '', // Hugging Face URL
 }
@@ -143,14 +143,15 @@ export const efficiency = {
   overview: { speedup: '22.0', label: 'Faster than native H3, 20 s video on four H200 GPUs (DiT time)' },
 }
 
-/**
- * BibTeX in the format arXiv exports. The author field follows `authors`.
- * Replace this entry with the arXiv export once the report is posted.
- */
-export const bibtex = `@misc{sparkstreamer2026,
-  title={SparkStreamer: A Unified Acceleration Framework for Streaming Audio-Visual Generation},
+/** BibTeX as exported by arXiv (arxiv.org/bibtex/2612.04263). The author field follows `authors`. */
+export const bibtex = `@misc{liu2026sparkstreamerunifiedaccelerationframework,
+  title={SparkStreamer: A unified acceleration framework for streaming audio-visual generation},
   author={${authors.map((a) => a.name).join(' and ')}},
   year={2026},
+  eprint={2612.04263},
+  archivePrefix={arXiv},
+  primaryClass={cs.CV},
+  url={https://arxiv.org/abs/2612.04263},
 }`
 
 /**
