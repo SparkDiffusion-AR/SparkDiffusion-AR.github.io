@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="https://SparkDiffusion-AR.github.io/"><img alt="Project page" src="https://img.shields.io/badge/-Project%20Page-FF6A00?logo=googlechrome&logoColor=white&labelColor=555"></a>
+  <a href="https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8"><img alt="Weights on Hugging Face" src="https://img.shields.io/badge/%F0%9F%A4%97%20Weights-SparkStreamer--H3--33B-FFD21E?labelColor=555"></a>
   <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3"><img alt="Base model: MiniMax H3 33B" src="https://img.shields.io/badge/Base%20model-MiniMax%20H3%2033B-555"></a>
 </p>
 
@@ -57,7 +58,7 @@ SparkStreamer is trained in seven successive stages. Only the LoRA and RoLA para
 
 ## Status
 
-This repository holds the source of the project page only; it contains no model code or weights. The code is at [AlibabaResearch/SparkDiffusion](https://github.com/AlibabaResearch/SparkDiffusion).
+This repository holds the source of the project page only; it contains no model code or weights. The code is at [AlibabaResearch/SparkDiffusion](https://github.com/AlibabaResearch/SparkDiffusion) and the weights at [alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8).
 
 ## Build the page
 

@@ -9,7 +9,7 @@ export const DRAFT = false
 export const links = {
   paper: 'https://arxiv.org/abs/2612.04263', // arXiv
   code: 'https://github.com/AlibabaResearch/SparkDiffusion', // GitHub repository URL (as in the report)
-  weights: '', // Hugging Face URL
+  weights: 'https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8', // Hugging Face URL
 }
 
 export interface Author { name: string; aff: number[]; equal?: boolean; corr?: boolean; lead?: boolean; url?: string }

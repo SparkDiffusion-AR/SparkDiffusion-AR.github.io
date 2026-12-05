@@ -12,7 +12,6 @@ const buttons = computed<{ key: string; icon: 'paper' | 'code' | 'weights'; labe
   { key: 'paper', icon: 'paper' as const, label: t.hero.paper, url: links.paper, primary: true },
   { key: 'code', icon: 'code' as const, label: t.hero.code, url: links.code, primary: false },
   { key: 'weights', icon: 'weights' as const, label: t.hero.weights, url: links.weights, primary: false },
-// weights: no release decided yet, so no placeholder either
 ].filter((b) => b.url || (DRAFT && b.key !== 'weights')))
 </script>
 

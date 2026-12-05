@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="https://SparkDiffusion-AR.github.io/"><img alt="Project page" src="https://img.shields.io/badge/-Project%20Page-FF6A00?logo=googlechrome&logoColor=white&labelColor=555"></a>
+  <a href="https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8"><img alt="Weights on Hugging Face" src="https://img.shields.io/badge/%F0%9F%A4%97%20Weights-SparkStreamer--H3--33B-FFD21E?labelColor=555"></a>
   <a href="https://huggingface.co/MiniMaxAI/MiniMax-H3"><img alt="Base model: MiniMax H3 33B" src="https://img.shields.io/badge/Base%20model-MiniMax%20H3%2033B-555"></a>
 </p>
 
@@ -57,7 +58,7 @@ SparkStreamer 的训练分七个阶段，依次进行。全程只训练附加在
 
 ## 现状
 
-本仓库只有项目主页的源码，不含模型代码和权重。代码在 [AlibabaResearch/SparkDiffusion](https://github.com/AlibabaResearch/SparkDiffusion)。
+本仓库只有项目主页的源码，不含模型代码和权重。代码在 [AlibabaResearch/SparkDiffusion](https://github.com/AlibabaResearch/SparkDiffusion)，权重在 [alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8](https://huggingface.co/alibabagroup/SparkStreamer-H3-33B-158F-4Step-FP8)。
 
 ## 本地预览
 
